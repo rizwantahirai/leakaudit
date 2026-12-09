@@ -15,7 +15,7 @@ from .audit import (
 )
 from .split import leak_free_split
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 __all__ = [
     "audit", "leakage_rate", "assert_no_leakage", "groups_spanning",
     "LeakageReport", "leak_free_split",

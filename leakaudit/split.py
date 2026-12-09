@@ -44,19 +44,21 @@ def leak_free_split(
 
     if label is not None:
         from sklearn.model_selection import StratifiedGroupKFold
-        # first carve off the training set, then halve the remainder into val/test
-        n_splits = max(2, round(1.0 / (va_frac + te_frac)))
-        sgkf = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=seed)
-        tr_idx, hold_idx = next(iter(sgkf.split(out, out[label], groups=out[group])))
-        hold = out.iloc[hold_idx]
-        # split the holdout groups into val/test, keeping groups intact
-        rng = np.random.RandomState(seed)
-        hold_groups = hold[group].drop_duplicates().sample(frac=1.0, random_state=seed)
-        cut = int(round(len(hold_groups) * va_frac / (va_frac + te_frac)))
-        val_groups = set(hold_groups.iloc[:cut])
+        # Two grouped, class-stratified stages (the protocol used in the paper):
+        #   1) one fold of round(1/te) folds -> test
+        #   2) one fold of round((1-te)/va) folds of the remainder -> val
+        # Folds are equal-sized, so (0.70, 0.15, 0.15) gives ~71/14/14
+        # (n_splits 7 then 6). Exact sizes are reported by `audit`.
+        k1 = max(2, round(1.0 / te_frac))
+        sgkf = StratifiedGroupKFold(n_splits=k1, shuffle=True, random_state=seed)
+        trv_idx, te_idx = next(iter(sgkf.split(out, out[label], groups=out[group])))
+        trv = out.iloc[trv_idx]
+        k2 = max(2, round((1.0 - te_frac) / va_frac))
+        sgkf2 = StratifiedGroupKFold(n_splits=k2, shuffle=True, random_state=seed)
+        _, va_rel = next(iter(sgkf2.split(trv, trv[label], groups=trv[group])))
         out[split_col] = "train"
-        out.loc[out.index.isin(hold_idx), split_col] = "test"
-        out.loc[out[group].isin(val_groups), split_col] = "val"
+        out.loc[out.index[te_idx], split_col] = "test"
+        out.loc[trv.index[va_rel], split_col] = "val"
     else:
         from sklearn.model_selection import GroupShuffleSplit
         gss = GroupShuffleSplit(n_splits=1, test_size=va_frac + te_frac, random_state=seed)

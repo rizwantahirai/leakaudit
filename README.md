@@ -9,9 +9,12 @@ train and test, a model can memorise the entity and be re-tested on it, silently
 claim equity). `leakaudit` quantifies this contamination and produces splits that are
 verified leak-free.
 
-This tool accompanies the paper *"Rethinking skin-tone fairness evaluation in dermatology
-AI: data leakage, luminance proxies, and a tone-adaptive pipeline"* — but it is
-dataset-agnostic and works on any grouped image dataset.
+This tool accompanies the paper *"Reliable Skin-Tone Fairness in Dermatology AI: From
+Lesion-Level Leakage to Tone-Adaptive Learning"* — but it is dataset-agnostic and works on
+any grouped image dataset.
+
+> **Version note.** Use **v0.2.0 or later** to reproduce the paper's splits. In v0.1.0 the
+> class-stratified split did not follow the paper's procedure (see [CHANGELOG](CHANGELOG.md)).
 
 ## Install
 
@@ -68,8 +71,12 @@ verdict                : LEAKAGE DETECTED
   duplication rate, how many groups span partitions, and the **leakage rate** (fraction of
   test images whose group also appears in training). Returns a `LeakageReport`.
 - **`leak_free_split(df, group, label=..., ratios=..., seed=...)`** — assigns every group
-  to exactly one partition (class-stratified when a label is given), and **verifies zero
-  group overlap** as a checked invariant.
+  to exactly one partition, and **verifies zero group overlap** as a checked invariant.
+  With a `label`, the split is grouped *and* class-stratified in two stages
+  (`StratifiedGroupKFold`): one of `round(1/test)` folds becomes the test set, then one of
+  `round((1-test)/val)` folds of the rest becomes the validation set. Folds are equal-sized,
+  so `ratios=(0.70, 0.15, 0.15)` gives about **71/14/14** (7 folds, then 6). Exact sizes
+  are reported by `audit`.
 - **`assert_no_leakage(df, group, split)`** — drop into any pipeline to guarantee a split
   is leak-free (raises if not).
 
@@ -84,7 +91,8 @@ images per entity, we recommend:
    inflation risk.
 3. **Report subgroup test counts and consider power** — small subgroups support only weak
    claims.
-4. **Report confidence intervals and significance over multiple seeds.**
+4. **Report confidence intervals and significance over multiple seeds**, resampling groups
+   (lesions/patients) rather than pooling seeds.
 
 ## Citation
 
